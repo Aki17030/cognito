@@ -1,5 +1,7 @@
 # COGNITO
 
+**Live Demo:** [https://cognito.sahilsagar876.workers.dev](https://cognito.sahilsagar876.workers.dev/)
+
 **COGNITO** is a private-knowledge-base IT support copilot built with **FastAPI**, **LangGraph**, **Amazon Bedrock**, and **ChromaDB**.
 
 It answers employee IT support questions strictly from ingested internal documentation—grading retrieval evidence before generating a response, rewriting weak queries to retry retrieval, and explicitly reporting insufficient evidence when the knowledge base does not cover a question.
