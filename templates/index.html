@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{ app_name }} — Private IT Knowledge Copilot</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=DM+Mono:wght@300;400;500&family=Plus+Jakarta+Sans:wght@300;400;500;600&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="/static/css/style.css?v=5" />
+</head>
+<body>
+  <!-- Sticky Glass Topbar -->
+  <header class="navbar glass-nav">
+    <div class="nav-inner">
+      <a href="/" class="wordmark font-editorial" aria-label="COGNITO home">cognito.</a>
+
+      <nav class="nav-links" aria-label="Workspace controls">
+        <span class="nav-status font-meta">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span>PRIVATE KB · BEDROCK</span>
+        </span>
+        <button type="button" id="toggleTrace" class="btn-ghost-theme font-meta">
+          Trace <span id="traceCount" class="trace-badge">0</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Centered Editorial Workspace -->
+  <main class="page-shell">
+    <div class="container">
+      <!-- Hero / Welcome (collapses cleanly once conversation starts) -->
+      <section id="heroSection" class="hero hero-ambient-light">
+        <div class="hero-kicker font-meta">ENTERPRISE IT SUPPORT · GROUNDED ANSWERS ONLY</div>
+        <h1 class="hero-title font-editorial headline-balance">
+          Ask what your documentation knows.
+        </h1>
+        <p class="hero-subtitle">
+          Every answer is retrieved from your private knowledge base, graded for evidence, and cited—or explicitly declined when documentation is missing.
+        </p>
+
+        <div class="glass-subtle hero-note">
+          <span class="font-meta">01 Route</span>
+          <span class="sep" aria-hidden="true">·</span>
+          <span class="font-meta">02 Retrieve</span>
+          <span class="sep" aria-hidden="true">·</span>
+          <span class="font-meta">03 Grade</span>
+          <span class="sep" aria-hidden="true">·</span>
+          <span class="font-meta">04 Rewrite</span>
+          <span class="sep" aria-hidden="true">·</span>
+          <span class="font-meta">05 Answer</span>
+        </div>
+
+        <!-- Editorial Hairline List of Example Prompts -->
+        <div class="examples-list" id="examplesList">
+          <button type="button" class="example-row hover-row-surface">
+            <span class="font-meta ex-index">01</span>
+            <span class="ex-dash" aria-hidden="true">—</span>
+            <span class="ex-text">How do I connect to the company VPN?</span>
+            <span class="font-meta ex-arrow" aria-hidden="true">→</span>
+          </button>
+          <button type="button" class="example-row hover-row-surface">
+            <span class="font-meta ex-index">02</span>
+            <span class="ex-dash" aria-hidden="true">—</span>
+            <span class="ex-text">What is our password reset policy?</span>
+            <span class="font-meta ex-arrow" aria-hidden="true">→</span>
+          </button>
+          <button type="button" class="example-row hover-row-surface">
+            <span class="font-meta ex-index">03</span>
+            <span class="ex-dash" aria-hidden="true">—</span>
+            <span class="ex-text">What is the company policy on personal crypto mining?</span>
+            <span class="font-meta ex-arrow" aria-hidden="true">→</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Conversation Stream -->
+      <section id="chat" class="chat-stream" aria-live="polite"></section>
+    </div>
+  </main>
+
+  <!-- Docked Minimalist Composer -->
+  <div class="composer-dock glass-nav">
+    <div class="container">
+      <form id="chatForm" class="composer glass-subtle">
+        <button type="button" id="openUpload" class="btn-ghost-theme composer-upload-btn font-meta">
+          + Upload Docs
+        </button>
+        <textarea
+          id="question"
+          rows="1"
+          placeholder="Ask an IT support question… (Enter to send, Shift+Enter for new line)"
+          required
+        ></textarea>
+        <button type="submit" id="sendBtn" class="send-btn font-meta">Ask →</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Slide-over Agent Trace Drawer -->
+  <div id="traceBackdrop" class="drawer-backdrop hidden"></div>
+  <aside id="traceDrawer" class="trace-drawer glass-panel" aria-label="Agent execution trace" aria-hidden="true">
+    <div class="drawer-head">
+      <div>
+        <div class="section-label font-meta">LANGGRAPH EXECUTION</div>
+        <h2 class="font-editorial drawer-title">Agent Trace</h2>
+      </div>
+      <button type="button" id="closeTrace" class="icon-btn" aria-label="Close trace">×</button>
+    </div>
+
+    <div class="source-box glass-subtle">
+      <span class="font-meta">FINAL SOURCE</span>
+      <strong id="sourceUsed" class="font-meta">—</strong>
+    </div>
+
+    <div id="trace" class="trace-list">
+      <div class="empty font-meta">Awaiting your first query…</div>
+    </div>
+  </aside>
+
+  <!-- Document Indexing Modal -->
+  <div id="uploadModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="uploadModalTitle">
+    <div class="modal-card glass-panel">
+      <div class="modal-head">
+        <div>
+          <div class="section-label font-meta">KNOWLEDGE BASE</div>
+          <h2 id="uploadModalTitle" class="font-editorial">Index Document</h2>
+        </div>
+        <button id="closeUpload" type="button" class="icon-btn" aria-label="Close modal">×</button>
+      </div>
+      <p class="muted modal-copy">
+        Upload PDF, TXT, Markdown, or DOCX. Uploads are scoped to your browser session—other visitors cannot see them.
+      </p>
+
+      <div class="modal-fields">
+        <label class="field-label font-meta" for="fileInput">DOCUMENT FILE</label>
+        <label class="file-drop glass-subtle" for="fileInput">
+          <input id="fileInput" type="file" accept=".pdf,.txt,.md,.docx" class="sr-only" />
+          <span id="fileNameLabel" class="font-meta">Choose .pdf, .txt, .md, or .docx…</span>
+        </label>
+      </div>
+
+      <button id="uploadBtn" type="button" class="send-btn full font-meta">Index Document →</button>
+      <div id="uploadStatus" class="upload-status font-meta"></div>
+    </div>
+  </div>
+
+  <!-- Corner Theme Switcher (Dark / Paper) -->
+  <div class="corner-theme-toggle" role="group" aria-label="Color theme switcher">
+    <button type="button" id="themeDark" class="theme-btn font-meta is-active" aria-pressed="true">Dark</button>
+    <button type="button" id="themePaper" class="theme-btn font-meta" aria-pressed="false">Paper</button>
+  </div>
+
+  <script src="/static/js/app.js?v=5"></script>
+</body>
+</html>
