@@ -1,3 +1,4 @@
+import os
 import boto3
 from langchain_aws import BedrockEmbeddings, ChatBedrockConverse
 from app.core.config import get_settings
@@ -10,9 +11,11 @@ def get_bedrock_client():
     global _bedrock_client
     if _bedrock_client is None:
         settings = get_settings()
+        if os.environ.get("AWS_PROFILE") == "":
+            os.environ.pop("AWS_PROFILE", None)
         session_kwargs = {"region_name": settings.aws_region}
-        if settings.aws_profile:
-            session_kwargs["profile_name"] = settings.aws_profile
+        if settings.aws_profile and settings.aws_profile.strip():
+            session_kwargs["profile_name"] = settings.aws_profile.strip()
         session = boto3.Session(**session_kwargs)
         _bedrock_client = session.client("bedrock-runtime")
     return _bedrock_client
