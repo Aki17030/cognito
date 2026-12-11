@@ -3,14 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>{{ app_name }} — Private IT Knowledge Copilot</title>
+  <title>{{ app_name }} — Agentic RAG System</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
     href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=DM+Mono:wght@300;400;500&family=Plus+Jakarta+Sans:wght@300;400;500;600&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="/static/css/style.css?v=5" />
+  <link rel="stylesheet" href="/static/css/style.css?v=6" />
 </head>
 <body>
   <!-- Sticky Glass Topbar -->
@@ -21,10 +21,16 @@
       <nav class="nav-links" aria-label="Workspace controls">
         <span class="nav-status font-meta">
           <span class="status-dot" aria-hidden="true"></span>
-          <span>PRIVATE KB · BEDROCK</span>
+          <span>AGENTIC RAG · BEDROCK</span>
         </span>
+        <button type="button" id="toggleDocs" class="btn-ghost-theme font-meta">
+          Docs <span id="docsCount" class="trace-badge">0</span>
+        </button>
         <button type="button" id="toggleTrace" class="btn-ghost-theme font-meta">
           Trace <span id="traceCount" class="trace-badge">0</span>
+        </button>
+        <button type="button" id="newChatBtn" class="btn-ghost-theme font-meta">
+          New Chat
         </button>
       </nav>
     </div>
@@ -33,48 +39,37 @@
   <!-- Centered Editorial Workspace -->
   <main class="page-shell">
     <div class="container">
-      <!-- Hero / Welcome (collapses cleanly once conversation starts) -->
+      <!-- Hero / Welcome -->
       <section id="heroSection" class="hero hero-ambient-light">
-        <div class="hero-kicker font-meta">ENTERPRISE IT SUPPORT · GROUNDED ANSWERS ONLY</div>
+        <div class="hero-kicker font-meta">PRIVATE AGENTIC RAG · BEDROCK + CHROMADB</div>
         <h1 class="hero-title font-editorial headline-balance">
-          Ask what your documentation knows.
+          Ask anything across your documents.
         </h1>
         <p class="hero-subtitle">
-          Every answer is retrieved from your private knowledge base, graded for evidence, and cited—or explicitly declined when documentation is missing.
+          Upload PDF, TXT, Markdown, or DOCX files. COGNITO retrieves relevant chunks, grades evidence, rewrites weak queries, and cites every answer.
         </p>
 
-        <div class="glass-subtle hero-note">
-          <span class="font-meta">01 Route</span>
-          <span class="sep" aria-hidden="true">·</span>
-          <span class="font-meta">02 Retrieve</span>
-          <span class="sep" aria-hidden="true">·</span>
-          <span class="font-meta">03 Grade</span>
-          <span class="sep" aria-hidden="true">·</span>
-          <span class="font-meta">04 Rewrite</span>
-          <span class="sep" aria-hidden="true">·</span>
-          <span class="font-meta">05 Answer</span>
+        <div id="kbBar" class="glass-subtle kb-status-bar font-meta">
+          Checking indexed documents…
         </div>
 
-        <!-- Editorial Hairline List of Example Prompts -->
-        <div class="examples-list" id="examplesList">
-          <button type="button" class="example-row hover-row-surface">
+        <div class="examples-list" id="guideList">
+          <button type="button" id="guideUploadRow" class="example-row hover-row-surface">
             <span class="font-meta ex-index">01</span>
             <span class="ex-dash" aria-hidden="true">—</span>
-            <span class="ex-text">How do I connect to the company VPN?</span>
+            <span class="ex-text">Upload a PDF, TXT, Markdown, or DOCX file (max 10 MB, private to your session)</span>
             <span class="font-meta ex-arrow" aria-hidden="true">→</span>
           </button>
-          <button type="button" class="example-row hover-row-surface">
+          <div class="example-row is-static">
             <span class="font-meta ex-index">02</span>
             <span class="ex-dash" aria-hidden="true">—</span>
-            <span class="ex-text">What is our password reset policy?</span>
-            <span class="font-meta ex-arrow" aria-hidden="true">→</span>
-          </button>
-          <button type="button" class="example-row hover-row-surface">
+            <span class="ex-text">Ask any question grounded in your uploaded documents</span>
+          </div>
+          <div class="example-row is-static">
             <span class="font-meta ex-index">03</span>
             <span class="ex-dash" aria-hidden="true">—</span>
-            <span class="ex-text">What is the company policy on personal crypto mining?</span>
-            <span class="font-meta ex-arrow" aria-hidden="true">→</span>
-          </button>
+            <span class="ex-text">Inspect retrieval grading, query rewrites, and citations in the Trace drawer</span>
+          </div>
         </div>
       </section>
 
@@ -93,13 +88,37 @@
         <textarea
           id="question"
           rows="1"
-          placeholder="Ask an IT support question… (Enter to send, Shift+Enter for new line)"
+          placeholder="Ask a question about your uploaded documents… (Enter to send)"
           required
         ></textarea>
         <button type="submit" id="sendBtn" class="send-btn font-meta">Ask →</button>
       </form>
     </div>
   </div>
+
+  <!-- Slide-over Indexed Documents Drawer -->
+  <div id="docsBackdrop" class="drawer-backdrop hidden"></div>
+  <aside id="docsDrawer" class="trace-drawer glass-panel" aria-label="Indexed documents" aria-hidden="true">
+    <div class="drawer-head">
+      <div>
+        <div class="section-label font-meta">SESSION KNOWLEDGE BASE</div>
+        <h2 class="font-editorial drawer-title">Indexed Docs</h2>
+      </div>
+      <button type="button" id="closeDocs" class="icon-btn" aria-label="Close documents">×</button>
+    </div>
+
+    <p class="muted" style="margin:0;">
+      Documents parsed into ChromaDB for your current browser session. Raw files are deleted immediately after indexing.
+    </p>
+
+    <div id="docsList" class="trace-list">
+      <div class="empty font-meta">No documents indexed yet.</div>
+    </div>
+
+    <button type="button" id="clearDocsBtn" class="btn-ghost-theme font-meta" style="width:100%; justify-content:center;">
+      Clear My Indexed Docs
+    </button>
+  </aside>
 
   <!-- Slide-over Agent Trace Drawer -->
   <div id="traceBackdrop" class="drawer-backdrop hidden"></div>
@@ -127,13 +146,13 @@
     <div class="modal-card glass-panel">
       <div class="modal-head">
         <div>
-          <div class="section-label font-meta">KNOWLEDGE BASE</div>
-          <h2 id="uploadModalTitle" class="font-editorial">Index Document</h2>
+          <div class="section-label font-meta">SESSION KNOWLEDGE BASE</div>
+          <h2 id="uploadModalTitle" class="font-editorial">Upload Docs</h2>
         </div>
         <button id="closeUpload" type="button" class="icon-btn" aria-label="Close modal">×</button>
       </div>
       <p class="muted modal-copy">
-        Upload PDF, TXT, Markdown, or DOCX. Uploads are scoped to your browser session—other visitors cannot see them.
+        Upload PDF, TXT, Markdown, or DOCX (max 10 MB, up to 5 docs per session). Files are chunked into ChromaDB and deleted from disk immediately.
       </p>
 
       <div class="modal-fields">
@@ -155,6 +174,6 @@
     <button type="button" id="themePaper" class="theme-btn font-meta" aria-pressed="false">Paper</button>
   </div>
 
-  <script src="/static/js/app.js?v=5"></script>
+  <script src="/static/js/app.js?v=6"></script>
 </body>
 </html>

@@ -42,10 +42,9 @@ def add_trace(state: AgentState, message: str):
 def route_question(state: AgentState):
     router = llm().with_structured_output(RouteDecision)
     decision = router.invoke(f"""
-You route messages for an enterprise IT support assistant.
-Use kb for questions about company IT policies, VPN, password reset, MFA, laptop setup,
-software access, security, email, devices, troubleshooting, or technology support.
-Use direct only for greetings, thanks, or casual chat that needs no company knowledge.
+You route user messages for COGNITO, a private document-grounded Agentic RAG assistant.
+Use kb for any factual, technical, analytical, policy, or topic-specific question that should be answered from uploaded documents.
+Use direct only for greetings, thanks, or brief casual chat that requires no document lookup.
 Question: {state['question']}
 """)
     return {
@@ -62,7 +61,7 @@ def retrieve_kb(state: AgentState):
     docs = get_retriever(state.get("session_id") or None).invoke(state["current_query"])
     return {
         "kb_docs": docs,
-        "trace": add_trace(state, f"Private KB retrieval → {len(docs)} chunks"),
+        "trace": add_trace(state, f"Vector retrieval → {len(docs)} chunks"),
     }
 
 
@@ -70,7 +69,7 @@ def grade_kb(state: AgentState):
     if not state["kb_docs"]:
         return {
             "kb_grade": "weak",
-            "trace": add_trace(state, "KB evidence grade → WEAK (0 chunks)"),
+            "trace": add_trace(state, "Evidence grade → WEAK (0 chunks)"),
         }
 
     grader = llm().with_structured_output(EvidenceGrade)
@@ -79,17 +78,17 @@ def grade_kb(state: AgentState):
         for d in state["kb_docs"]
     )
     grade = grader.invoke(f"""
-You grade evidence for an enterprise IT support assistant.
+You grade retrieval evidence for a document-grounded RAG system.
 Question: {state['question']}
-Private company KB evidence:
+Retrieved document excerpts:
 {context}
 
-Return good only if the evidence is sufficient to answer confidently and specifically.
+Return good only if the excerpts contain enough specific information to answer the question accurately.
 Otherwise return weak.
 """)
     return {
         "kb_grade": grade.grade,
-        "trace": add_trace(state, f"KB evidence grade → {grade.grade.upper()}"),
+        "trace": add_trace(state, f"Evidence grade → {grade.grade.upper()}"),
     }
 
 
@@ -103,8 +102,8 @@ def after_kb(state: AgentState) -> Literal["generate_from_kb", "rewrite_query", 
 
 def rewrite_query(state: AgentState):
     response = llm().invoke(f"""
-Rewrite this IT support question for better private knowledge base retrieval.
-Preserve intent, add useful technical keywords, do not answer, return only the rewritten query.
+Rewrite this question to improve semantic search over uploaded documents.
+Preserve the original intent, add relevant keywords or synonyms, do not answer, and return only the rewritten query.
 Question: {state['question']}
 """)
     rewritten = _extract_text(response).strip()
@@ -121,27 +120,27 @@ def generate_from_kb(state: AgentState):
         for d in state["kb_docs"]
     )
     response = llm().invoke(f"""
-You are an enterprise IT support copilot. Answer ONLY from the private company KB below.
-Be concise, actionable, and safe. If steps are present, present them clearly.
-Do not invent policy details. Mention that the answer is based on the company's private knowledge base.
+You are COGNITO, a private document-grounded AI assistant.
+Answer ONLY using the retrieved document excerpts below.
+Be clear, concise, and structured. Do not invent facts or extrapolate beyond the provided text.
 Question: {state['question']}
 
-Private KB:
+Retrieved Context:
 {context}
 """)
     answer = _extract_text(response)
     citations = []
     seen = set()
     for d in state["kb_docs"]:
-        src = d.metadata.get("source", "Private KB")
+        src = d.metadata.get("source", "Uploaded Document")
         if src not in seen:
             seen.add(src)
-            citations.append({"title": Path(src).name, "url": "", "type": "private_kb"})
+            citations.append({"title": Path(src).name, "url": "", "type": "document"})
     return {
         "answer": answer,
-        "source_used": "private_kb",
+        "source_used": "documents",
         "citations": citations,
-        "trace": add_trace(state, "Answer generation → PRIVATE KB"),
+        "trace": add_trace(state, "Answer generation → DOCUMENTS"),
     }
 
 
@@ -158,8 +157,8 @@ def direct_answer(state: AgentState):
 def insufficient(state: AgentState):
     return {
         "answer": (
-            "I couldn't find enough reliable evidence in the company knowledge base to answer "
-            "confidently. Please contact the IT help desk or upload the relevant documentation."
+            "I couldn't find enough reliable evidence in your indexed documents to answer "
+            "confidently. Upload a relevant document or try rephrasing your question."
         ),
         "source_used": "insufficient_evidence",
         "trace": add_trace(state, "Stopped → insufficient reliable evidence"),

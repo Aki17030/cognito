@@ -6,8 +6,11 @@ const sendBtn = document.getElementById('sendBtn');
 const trace = document.getElementById('trace');
 const traceCount = document.getElementById('traceCount');
 const sourceUsed = document.getElementById('sourceUsed');
+const kbBar = document.getElementById('kbBar');
+const docsCount = document.getElementById('docsCount');
+const docsList = document.getElementById('docsList');
 
-// Per-browser session token for isolated document uploads
+// Per-browser session token for isolated document uploads & history
 function getSessionId() {
   const key = 'cognito-session-id';
   try {
@@ -53,13 +56,14 @@ applyTheme((() => {
 themeDarkBtn.addEventListener('click', () => applyTheme('dark'));
 themePaperBtn.addEventListener('click', () => applyTheme('paper'));
 
-// Trace drawer
+// Slide-over drawers (Trace & Docs)
 const traceDrawer = document.getElementById('traceDrawer');
 const traceBackdrop = document.getElementById('traceBackdrop');
-const toggleTraceBtn = document.getElementById('toggleTrace');
-const closeTraceBtn = document.getElementById('closeTrace');
+const docsDrawer = document.getElementById('docsDrawer');
+const docsBackdrop = document.getElementById('docsBackdrop');
 
 function openTrace() {
+  closeDocs();
   traceDrawer.classList.add('is-open');
   traceDrawer.setAttribute('aria-hidden', 'false');
   traceBackdrop.classList.remove('hidden');
@@ -71,9 +75,26 @@ function closeTrace() {
   traceBackdrop.classList.add('hidden');
 }
 
-toggleTraceBtn.addEventListener('click', openTrace);
-closeTraceBtn.addEventListener('click', closeTrace);
+function openDocs() {
+  closeTrace();
+  docsDrawer.classList.add('is-open');
+  docsDrawer.setAttribute('aria-hidden', 'false');
+  docsBackdrop.classList.remove('hidden');
+}
+
+function closeDocs() {
+  docsDrawer.classList.remove('is-open');
+  docsDrawer.setAttribute('aria-hidden', 'true');
+  docsBackdrop.classList.add('hidden');
+}
+
+document.getElementById('toggleTrace').addEventListener('click', openTrace);
+document.getElementById('closeTrace').addEventListener('click', closeTrace);
 traceBackdrop.addEventListener('click', closeTrace);
+
+document.getElementById('toggleDocs').addEventListener('click', openDocs);
+document.getElementById('closeDocs').addEventListener('click', closeDocs);
+docsBackdrop.addEventListener('click', closeDocs);
 
 function escapeHtml(s = '') {
   return String(s).replace(/[&<>'"]/g, (c) => ({
@@ -165,7 +186,7 @@ function renderTrace(items = []) {
     .join('');
 }
 
-function addMessage(role, text, source = '', citations = [], msgTrace = []) {
+function addMessage(role, text, source = '', citations = [], msgTrace = [], scroll = true) {
   heroSection.classList.add('is-compact');
 
   const wrap = document.createElement('article');
@@ -209,7 +230,64 @@ function addMessage(role, text, source = '', citations = [], msgTrace = []) {
   }
 
   chat.appendChild(wrap);
-  wrap.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  if (scroll) {
+    wrap.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  }
+}
+
+async function refreshDocuments() {
+  try {
+    const res = await fetch('/api/documents', {
+      headers: { 'X-Session-Id': sessionId },
+    });
+    if (!res.ok) return;
+    const data = await res.json();
+    const docs = data.documents || [];
+    docsCount.textContent = String(docs.length);
+
+    if (!docs.length) {
+      kbBar.textContent = 'No documents indexed yet — click "+ Upload Docs" below to add a file (max 10 MB).';
+      docsList.innerHTML = '<div class="empty font-meta">No documents indexed yet.</div>';
+      return;
+    }
+
+    const summary = docs.map((d) => `${d.name} (${d.chunks} chunks)`).join(' · ');
+    kbBar.textContent = `Indexed (${docs.length}): ${summary}`;
+    docsList.innerHTML = docs
+      .map(
+        (d, idx) =>
+          `<div class="trace-item"><span style="opacity:0.55">${String(idx + 1).padStart(2, '0')}</span> — ${escapeHtml(d.name)} <span style="opacity:0.6">(${d.chunks} chunks)</span></div>`
+      )
+      .join('');
+  } catch (_) {}
+}
+
+async function loadHistory() {
+  try {
+    const res = await fetch('/api/history', {
+      headers: { 'X-Session-Id': sessionId },
+    });
+    if (!res.ok) return;
+    const data = await res.json();
+    const items = data.history || [];
+    if (!items.length) return;
+
+    for (const item of items) {
+      addMessage('user', item.question, '', [], [], false);
+      addMessage(
+        'assistant',
+        item.answer,
+        item.source_used,
+        item.citations || [],
+        item.trace || [],
+        false
+      );
+    }
+    const last = items[items.length - 1];
+    renderTrace(last.trace || []);
+    sourceUsed.textContent = last.source_used || '—';
+    chat.lastElementChild?.scrollIntoView({ block: 'end' });
+  } catch (_) {}
 }
 
 async function askAgent(q) {
@@ -265,13 +343,30 @@ question.addEventListener('input', () => {
   question.style.height = `${Math.min(question.scrollHeight, 140)}px`;
 });
 
-document.querySelectorAll('.example-row').forEach((row) =>
-  row.addEventListener('click', () => {
-    const textEl = row.querySelector('.ex-text');
-    const q = textEl ? textEl.textContent.trim() : row.textContent.trim();
-    if (q && !sendBtn.disabled) askAgent(q);
-  })
-);
+// New Chat (clears session history in SQLite & resets view)
+document.getElementById('newChatBtn').addEventListener('click', async () => {
+  try {
+    await fetch('/api/history', {
+      method: 'DELETE',
+      headers: { 'X-Session-Id': sessionId },
+    });
+  } catch (_) {}
+  chat.innerHTML = '';
+  heroSection.classList.remove('is-compact');
+  renderTrace([]);
+  sourceUsed.textContent = '—';
+});
+
+// Clear session indexed docs
+document.getElementById('clearDocsBtn').addEventListener('click', async () => {
+  try {
+    await fetch('/api/documents', {
+      method: 'DELETE',
+      headers: { 'X-Session-Id': sessionId },
+    });
+    await refreshDocuments();
+  } catch (_) {}
+});
 
 // Upload modal
 const modal = document.getElementById('uploadModal');
@@ -279,14 +374,17 @@ const fileInput = document.getElementById('fileInput');
 const fileNameLabel = document.getElementById('fileNameLabel');
 const uploadStatus = document.getElementById('uploadStatus');
 
+function openModal() {
+  uploadStatus.textContent = '';
+  modal.classList.remove('hidden');
+}
+
 function closeModal() {
   modal.classList.add('hidden');
 }
 
-document.getElementById('openUpload').onclick = () => {
-  uploadStatus.textContent = '';
-  modal.classList.remove('hidden');
-};
+document.getElementById('openUpload').onclick = openModal;
+document.getElementById('guideUploadRow').onclick = openModal;
 document.getElementById('closeUpload').onclick = closeModal;
 modal.addEventListener('click', (e) => {
   if (e.target === modal) closeModal();
@@ -296,6 +394,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     if (!modal.classList.contains('hidden')) closeModal();
     if (traceDrawer.classList.contains('is-open')) closeTrace();
+    if (docsDrawer.classList.contains('is-open')) closeDocs();
   }
 });
 
@@ -310,6 +409,10 @@ document.getElementById('uploadBtn').onclick = async () => {
     uploadStatus.textContent = 'Choose a file first.';
     return;
   }
+  if (file.size > 10 * 1024 * 1024) {
+    uploadStatus.textContent = 'Error: File exceeds 10 MB limit.';
+    return;
+  }
   uploadStatus.textContent = 'Indexing document…';
   const fd = new FormData();
   fd.append('file', file);
@@ -321,10 +424,15 @@ document.getElementById('uploadBtn').onclick = async () => {
     });
     const d = await r.json();
     if (!r.ok) throw new Error(d.detail || 'Upload failed');
-    uploadStatus.textContent = `Indexed ${d.file}: ${d.chunks} chunks (private to your session).`;
+    uploadStatus.textContent = `Indexed ${d.file}: ${d.chunks} chunks (raw file removed from disk).`;
     fileInput.value = '';
     fileNameLabel.textContent = 'Choose .pdf, .txt, .md, or .docx…';
+    await refreshDocuments();
   } catch (e) {
     uploadStatus.textContent = `Error: ${e.message}`;
   }
 };
+
+// Initial load
+refreshDocuments();
+loadHistory();

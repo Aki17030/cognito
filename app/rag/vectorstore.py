@@ -1,3 +1,4 @@
+from collections import Counter
 from pathlib import Path
 from langchain_chroma import Chroma
 from app.core.config import get_settings
@@ -31,15 +32,17 @@ def get_vectorstore() -> Chroma:
     return _vectorstore
 
 
+def _session_filter(session_id: str | None) -> dict:
+    if session_id:
+        return {"session_id": {"$in": ["shared", session_id]}}
+    return {"session_id": "shared"}
+
+
 def get_retriever(session_id: str | None = None):
     """Return a ChromaDB retriever scoped to shared KB + optional visitor session_id."""
     settings = get_settings()
-    if session_id:
-        metadata_filter = {"session_id": {"$in": ["shared", session_id]}}
-    else:
-        metadata_filter = {"session_id": "shared"}
     return get_vectorstore().as_retriever(
-        search_kwargs={"k": settings.top_k, "filter": metadata_filter}
+        search_kwargs={"k": settings.top_k, "filter": _session_filter(session_id)}
     )
 
 
@@ -49,3 +52,33 @@ def add_documents(chunks):
         return []
     store = get_vectorstore()
     return store.add_documents(chunks)
+
+
+def list_session_documents(session_id: str | None = None) -> list[dict]:
+    """Return indexed document names, scope, and chunk counts visible to this session."""
+    store = get_vectorstore()
+    result = store.get(where=_session_filter(session_id), include=["metadatas"])
+    metadatas = result.get("metadatas") or []
+    counts: Counter[tuple[str, str]] = Counter()
+    for meta in metadatas:
+        if not meta:
+            continue
+        name = Path(str(meta.get("source", "Uploaded Document"))).name
+        scope = str(meta.get("session_id", "shared"))
+        counts[(name, scope)] += 1
+    return [
+        {"name": name, "scope": scope, "chunks": count}
+        for (name, scope), count in sorted(counts.items())
+    ]
+
+
+def delete_session_documents(session_id: str) -> int:
+    """Delete all vectors belonging to a specific visitor session_id."""
+    if not session_id or session_id == "shared":
+        return 0
+    store = get_vectorstore()
+    result = store.get(where={"session_id": session_id}, include=[])
+    ids = result.get("ids") or []
+    if ids:
+        store.delete(ids=ids)
+    return len(ids)

@@ -15,15 +15,16 @@ class Settings(BaseSettings):
     bedrock_embedding_model: str = "amazon.titan-embed-text-v2:0"
 
     chroma_persist_dir: str = str(BASE_DIR / "data" / "chroma")
-    chroma_collection_name: str = "company_it_kb"
+    chroma_collection_name: str = "cognito_kb"
 
     top_k: int = 4
     max_retries: int = 1
+    max_upload_mb: int = 10
+    max_session_docs: int = 5
     admin_api_key: str = ""
 
     audit_db_path: str = str(BASE_DIR / "data" / "audit.db")
     upload_dir: str = str(BASE_DIR / "uploads")
-    sample_kb_dir: str = str(BASE_DIR / "data" / "sample_kb")
 
     model_config = SettingsConfigDict(env_file=str(BASE_DIR / ".env"), extra="ignore")
 

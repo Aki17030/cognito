@@ -6,13 +6,13 @@ from langchain_core.documents import Document
 
 class RouteDecision(BaseModel):
     route: Literal["kb", "direct"] = Field(
-        description="kb for IT/support questions; direct for greetings/simple chat"
+        description="kb for questions that should search uploaded documents; direct for greetings or casual chat"
     )
 
 
 class EvidenceGrade(BaseModel):
     grade: Literal["good", "weak"] = Field(
-        description="Whether evidence is sufficient to answer"
+        description="Whether retrieved evidence is sufficient to answer the question"
     )
 
 
